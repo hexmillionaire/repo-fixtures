@@ -1,15 +1,21 @@
 #!/usr/bin/env node
-import { parseArgs } from 'node:util';
-import { VERSION, listScenarios, createFixture } from '../src/index.mjs';
-const usage = `Repo Fixtures ${VERSION}\n\nUsage:\n  repo-fixtures list [--json]\n  repo-fixtures create <scenario> <new-directory> [--json]\n\nRequires Git 2.28+ and Node 24.8+. Creates synthetic repositories only in a new directory.\nNever launches a consumer tool or removes a repository. Parent directory must exist.\nExit codes: 0 success; 2 invalid input or creation error.\n`;
-try {
-  const { values, positionals } = parseArgs({ allowPositionals: true, strict: true, options: { help: { type: 'boolean' }, version: { type: 'boolean' }, json: { type: 'boolean' } } });
-  if (values.help || !positionals.length && !values.version) console.log(usage);
-  else if (values.version) console.log(VERSION);
-  else if (positionals[0] === 'list' && positionals.length === 1) {
-    const list = listScenarios(); console.log(values.json ? JSON.stringify({ version: 1, scenarios: list }, null, 2) : list.map(item => `${item.id}\t${item.description}`).join('\n'));
-  } else if (positionals[0] === 'create' && positionals.length === 3) {
-    const result = await createFixture(positionals[1], positionals[2]);
-    console.log(values.json ? JSON.stringify(result, null, 2) : `Created ${result.manifest.scenario}: ${result.repository}\nExpected facts and observed Git state: ${result.directory}/fixture.json`);
-  } else throw new Error('Invalid command. Run repo-fixtures --help.');
-} catch (error) { console.error(`Repo Fixtures: ${error.message}`); process.exitCode = 2; }
+// Entry guard. Keep this file free of static imports and of syntax newer than
+// Node 14.8, so an old Node prints the message below instead of a syntax or
+// import error. The CLI itself is in ./repo-fixtures-cli.mjs and loads only after
+// the check passes.
+const minimum = [24, 8, 0];
+const current = process.versions.node.split('.').map(Number);
+let tooOld = false;
+for (let i = 0; i < minimum.length; i += 1) {
+  if (current[i] > minimum[i]) break;
+  if (current[i] < minimum[i]) { tooOld = true; break; }
+}
+if (tooOld) {
+  process.stderr.write(
+    'Repo Fixtures needs Node.js ' + minimum.join('.') + ' or newer. This is Node.js ' + process.versions.node + '.\n'
+    + 'Older Node.js versions are not supported: the minimum was set to stay on releases with current security fixes.\n'
+    + 'Install a newer Node.js from https://nodejs.org (or run: nvm install 24), then run the command again.\n',
+  );
+  process.exit(2);
+}
+await import('./repo-fixtures-cli.mjs');
